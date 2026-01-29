@@ -463,14 +463,21 @@ export async function runHeartbeatOnce(opts: {
 
   // Skip heartbeat if HEARTBEAT.md exists but has no actionable content.
   // This saves API calls/costs when the file is effectively empty (only comments/headers).
-  // EXCEPTION: Don't skip for exec events - they have pending system events to process.
-  // The reason format is "exec:<sessionId>:exit" when triggered by maybeNotifyOnExit.
-  const isExecEventReason = opts.reason === "exec-event" || opts.reason?.startsWith("exec:");
+  // EXCEPTION: Don't skip for events that have pending system events to process:
+  // - exec events: format "exec:<sessionId>:exit" from maybeNotifyOnExit
+  // - cron events: format "cron:<jobId>" from cron job execution
+  const isEventWithPendingSystemEvents =
+    opts.reason === "exec-event" ||
+    opts.reason?.startsWith("exec:") ||
+    opts.reason?.startsWith("cron:");
   const workspaceDir = resolveAgentWorkspaceDir(cfg, agentId);
   const heartbeatFilePath = path.join(workspaceDir, DEFAULT_HEARTBEAT_FILENAME);
   try {
     const heartbeatFileContent = await fs.readFile(heartbeatFilePath, "utf-8");
-    if (isHeartbeatContentEffectivelyEmpty(heartbeatFileContent) && !isExecEventReason) {
+    if (
+      isHeartbeatContentEffectivelyEmpty(heartbeatFileContent) &&
+      !isEventWithPendingSystemEvents
+    ) {
       emitHeartbeatEvent({
         status: "skipped",
         reason: "empty-heartbeat-file",
