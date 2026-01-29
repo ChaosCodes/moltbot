@@ -365,6 +365,7 @@ export const agentHandlers: GatewayRequestHandlers = {
           groupId: resolvedGroupId,
           groupChannel: resolvedGroupChannel,
           groupSpace: resolvedGroupSpace,
+          currentChannelId: resolvedTo,
           currentThreadTs: resolvedThreadId != null ? String(resolvedThreadId) : undefined,
         },
         groupId: resolvedGroupId,

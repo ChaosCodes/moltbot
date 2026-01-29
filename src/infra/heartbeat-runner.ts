@@ -40,7 +40,11 @@ import { createSubsystemLogger } from "../logging/subsystem.js";
 import { getQueueSize } from "../process/command-queue.js";
 import { CommandLane } from "../process/lanes.js";
 import { defaultRuntime, type RuntimeEnv } from "../runtime.js";
-import { normalizeAgentId, toAgentStoreSessionKey } from "../routing/session-key.js";
+import {
+  normalizeAgentId,
+  parseAgentSessionKey,
+  toAgentStoreSessionKey,
+} from "../routing/session-key.js";
 import { emitHeartbeatEvent, resolveIndicatorType } from "./heartbeat-events.js";
 import { resolveHeartbeatVisibility } from "./heartbeat-visibility.js";
 import {
@@ -460,7 +464,8 @@ export async function runHeartbeatOnce(opts: {
   // Skip heartbeat if HEARTBEAT.md exists but has no actionable content.
   // This saves API calls/costs when the file is effectively empty (only comments/headers).
   // EXCEPTION: Don't skip for exec events - they have pending system events to process.
-  const isExecEventReason = opts.reason === "exec-event";
+  // The reason format is "exec:<sessionId>:exit" when triggered by maybeNotifyOnExit.
+  const isExecEventReason = opts.reason === "exec-event" || opts.reason?.startsWith("exec:");
   const workspaceDir = resolveAgentWorkspaceDir(cfg, agentId);
   const heartbeatFilePath = path.join(workspaceDir, DEFAULT_HEARTBEAT_FILENAME);
   try {
@@ -480,7 +485,47 @@ export async function runHeartbeatOnce(opts: {
 
   const { entry, sessionKey, storePath } = resolveHeartbeatSession(cfg, agentId, heartbeat);
   const previousUpdatedAt = entry?.updatedAt;
-  const delivery = resolveHeartbeatDeliveryTarget({ cfg, entry, heartbeat });
+
+  // Check if this is an exec event with pending exec completion system events.
+  // If so, use a specialized prompt that instructs the model to relay the result
+  // instead of the standard heartbeat prompt with "reply HEARTBEAT_OK".
+  // The reason format is "exec:<sessionId>:exit:<sessionKey>" when triggered by maybeNotifyOnExit.
+  const isExecEvent = opts.reason === "exec-event" || opts.reason?.startsWith("exec:");
+  // Extract the exec session key from reason if present (format: exec:<id>:exit:<sessionKey>)
+  const execSessionKey = isExecEvent ? opts.reason?.split(":").slice(3).join(":") : null;
+  const eventSessionKey = execSessionKey?.trim() || sessionKey;
+  const pendingEvents = isExecEvent ? peekSystemEvents(eventSessionKey) : [];
+  // Match "Exec completed" or "Exec failed" from maybeNotifyOnExit summary text.
+  const hasExecCompletion = pendingEvents.some(
+    (evt) => evt.includes("Exec completed") || evt.includes("Exec failed"),
+  );
+
+  // For exec events, resolve delivery target from the exec session key instead of heartbeat config.
+  // The exec session key format is "agent:<agentId>:<channel>:<type>:<target>"
+  // e.g., "agent:main:slack:channel:c0ab5nk8vh8"
+  let delivery = resolveHeartbeatDeliveryTarget({ cfg, entry, heartbeat });
+  if (hasExecCompletion && execSessionKey) {
+    const parsed = parseAgentSessionKey(execSessionKey);
+    if (parsed?.rest) {
+      // rest is like "slack:channel:c0ab5nk8vh8" or "slack:dm:U123"
+      const restParts = parsed.rest.split(":");
+      if (restParts.length >= 3) {
+        const execChannel = restParts[0]; // e.g., "slack"
+        const execTargetType = restParts[1]; // e.g., "channel" or "dm"
+        const execTarget = restParts.slice(2).join(":"); // e.g., "c0ab5nk8vh8"
+        if (execChannel && execTarget) {
+          // Format: "channel:C0AB5NK8VH8" or "dm:U123" - include type prefix and uppercase for Slack
+          const formattedTarget = `${execTargetType}:${execTarget.toUpperCase()}`;
+          delivery = {
+            channel: execChannel,
+            to: formattedTarget,
+            accountId: delivery.accountId,
+          };
+        }
+      }
+    }
+  }
+
   const visibility =
     delivery.channel !== "none"
       ? resolveHeartbeatVisibility({
@@ -492,20 +537,15 @@ export async function runHeartbeatOnce(opts: {
   const { sender } = resolveHeartbeatSenderContext({ cfg, entry, delivery });
   const responsePrefix = resolveEffectiveMessagesConfig(cfg, agentId).responsePrefix;
 
-  // Check if this is an exec event with pending exec completion system events.
-  // If so, use a specialized prompt that instructs the model to relay the result
-  // instead of the standard heartbeat prompt with "reply HEARTBEAT_OK".
-  const isExecEvent = opts.reason === "exec-event";
-  const pendingEvents = isExecEvent ? peekSystemEvents(sessionKey) : [];
-  const hasExecCompletion = pendingEvents.some((evt) => evt.includes("Exec finished"));
-
   const prompt = hasExecCompletion ? EXEC_EVENT_PROMPT : resolveHeartbeatPrompt(cfg, heartbeat);
+  // Use exec session key for exec events so reply goes to the right conversation
+  const effectiveSessionKey = hasExecCompletion ? eventSessionKey : sessionKey;
   const ctx = {
     Body: prompt,
     From: sender,
     To: sender,
     Provider: hasExecCompletion ? "exec-event" : "heartbeat",
-    SessionKey: sessionKey,
+    SessionKey: effectiveSessionKey,
   };
   if (!visibility.showAlerts && !visibility.showOk && !visibility.useIndicator) {
     emitHeartbeatEvent({
