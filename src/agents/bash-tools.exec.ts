@@ -318,7 +318,9 @@ function maybeNotifyOnExit(session: ProcessSession, status: "completed" | "faile
     ? `Exec ${status} (${session.id.slice(0, 8)}, ${exitLabel}) :: ${output}`
     : `Exec ${status} (${session.id.slice(0, 8)}, ${exitLabel})`;
   enqueueSystemEvent(summary, { sessionKey });
-  requestHeartbeatNow({ reason: `exec:${session.id}:exit` });
+  // Include sessionKey in reason so heartbeat-runner can find the queued event.
+  // Format: exec:<sessionId>:exit:<sessionKey>
+  requestHeartbeatNow({ reason: `exec:${session.id}:exit:${sessionKey}` });
 }
 
 function createApprovalSlug(id: string) {

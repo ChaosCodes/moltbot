@@ -40,6 +40,19 @@ describe("isContextOverflowError", () => {
     }
   });
 
+  it("matches 'exceed context limit' error format", () => {
+    // This error format is returned when input tokens + max_tokens exceeds the context window.
+    // Example: "input length and max_tokens exceed context limit: 197069 + 34048 > 200000"
+    const samples = [
+      "input length and max_tokens exceed context limit: 197069 + 34048 > 200000",
+      "LLM request rejected: input length and max_tokens exceed context limit: 150000 + 60000 > 200000, decrease input length or max_tokens and try again",
+      "exceed context limit",
+    ];
+    for (const sample of samples) {
+      expect(isContextOverflowError(sample)).toBe(true);
+    }
+  });
+
   it("ignores unrelated errors", () => {
     expect(isContextOverflowError("rate limit exceeded")).toBe(false);
     expect(isContextOverflowError("request size exceeds upload limit")).toBe(false);
