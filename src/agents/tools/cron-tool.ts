@@ -1,6 +1,7 @@
 import { Type } from "@sinclair/typebox";
 import { normalizeCronJobCreate, normalizeCronJobPatch } from "../../cron/normalize.js";
 import { loadConfig } from "../../config/config.js";
+import { loadSessionStore, resolveStorePath } from "../../config/sessions.js";
 import { truncateUtf16Safe } from "../../utils.js";
 import { optionalStringEnum, stringEnum } from "../schema/typebox.js";
 import { resolveSessionAgentId } from "../agent-scope.js";
@@ -129,6 +130,39 @@ async function buildReminderContextLines(params: {
   }
 }
 
+function getSessionDeliveryContext(agentSessionKey?: string): {
+  channel?: string;
+  to?: string;
+  accountId?: string;
+} | null {
+  if (!agentSessionKey?.trim()) return null;
+  try {
+    const cfg = loadConfig();
+    const { mainKey, alias } = resolveMainSessionAlias(cfg);
+    const resolvedKey = resolveInternalSessionKey({ key: agentSessionKey, alias, mainKey });
+    const storePath = resolveStorePath(cfg.session?.store, { agentId: "main" });
+    const store = loadSessionStore(storePath);
+    const entry = store[resolvedKey];
+    if (!entry) return null;
+    const dc = entry.deliveryContext as
+      | { channel?: string; to?: string; accountId?: string }
+      | undefined;
+    if (dc?.channel && dc?.to) {
+      return { channel: dc.channel, to: dc.to, accountId: dc.accountId };
+    }
+    // Fallback to lastChannel/lastTo
+    const lastChannel = (entry as { lastChannel?: string }).lastChannel;
+    const lastTo = (entry as { lastTo?: string }).lastTo;
+    const lastAccountId = (entry as { lastAccountId?: string }).lastAccountId;
+    if (lastChannel && lastTo) {
+      return { channel: lastChannel, to: lastTo, accountId: lastAccountId };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function createCronTool(opts?: CronToolOptions): AnyAgentTool {
   return {
     label: "Cron",
@@ -171,6 +205,14 @@ PAYLOAD TYPES (payload.kind):
 CRITICAL CONSTRAINTS:
 - sessionTarget="main" REQUIRES payload.kind="systemEvent"
 - sessionTarget="isolated" REQUIRES payload.kind="agentTurn"
+
+REMINDER DELIVERY GUIDELINES:
+- For reminders that should be DELIVERED to a channel/chat (e.g., "remind me in 5 minutes"):
+  Use sessionTarget="isolated" with payload.kind="agentTurn" and deliver=true.
+  The "to" field will be auto-filled from the current session's channel if not specified.
+  Example: { "sessionTarget": "isolated", "payload": { "kind": "agentTurn", "message": "Reminder: ...", "deliver": true } }
+- For reminders that only need to appear in heartbeat context (internal/background tasks):
+  Use sessionTarget="main" with payload.kind="systemEvent".
 
 WAKE MODES (for wake action):
 - "next-heartbeat" (default): Wake on next heartbeat
@@ -230,6 +272,27 @@ Use jobId as the canonical identifier; id is accepted for compatibility. Use con
               if (contextLines.length > 0) {
                 const baseText = stripExistingContext(payload.text);
                 payload.text = `${baseText}${REMINDER_CONTEXT_MARKER}${contextLines.join("\n")}`;
+              }
+            }
+          }
+          // Auto-fill delivery context for agentTurn jobs with deliver:true
+          if (
+            job &&
+            typeof job === "object" &&
+            "payload" in job &&
+            (job as { payload?: { kind?: string; deliver?: boolean; to?: string } }).payload
+              ?.kind === "agentTurn" &&
+            (job as { payload: { deliver?: boolean } }).payload.deliver === true
+          ) {
+            const payload = (job as { payload: { to?: string; channel?: string } }).payload;
+            // Only auto-fill if 'to' is not already set
+            if (!payload.to) {
+              const deliveryContext = getSessionDeliveryContext(opts?.agentSessionKey);
+              if (deliveryContext?.to) {
+                payload.to = deliveryContext.to;
+                if (deliveryContext.channel && !payload.channel) {
+                  payload.channel = deliveryContext.channel;
+                }
               }
             }
           }

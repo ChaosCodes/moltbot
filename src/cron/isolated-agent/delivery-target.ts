@@ -13,6 +13,20 @@ import {
   resolveSessionDeliveryTarget,
 } from "../../infra/outbound/targets.js";
 
+// Infer channel from Slack-specific `to` formats (channel:C..., user:U..., etc.)
+function inferChannelFromSlackTo(to: string): "slack" | undefined {
+  const trimmed = to.trim().toLowerCase();
+  // Slack channel format: channel:C..., user:U..., or raw C.../U... IDs
+  if (
+    trimmed.startsWith("channel:") ||
+    trimmed.startsWith("user:") ||
+    /^[cu][a-z0-9]+$/i.test(trimmed)
+  ) {
+    return "slack";
+  }
+  return undefined;
+}
+
 export async function resolveDeliveryTarget(
   cfg: MoltbotConfig,
   agentId: string,
@@ -27,8 +41,18 @@ export async function resolveDeliveryTarget(
   mode: "explicit" | "implicit";
   error?: Error;
 }> {
-  const requestedChannel = typeof jobPayload.channel === "string" ? jobPayload.channel : "last";
+  let requestedChannel: "last" | ChannelId =
+    typeof jobPayload.channel === "string" ? jobPayload.channel : "last";
   const explicitTo = typeof jobPayload.to === "string" ? jobPayload.to : undefined;
+
+  // If channel is "last" but we have an explicit `to` with a Slack-specific format,
+  // infer the channel as "slack" to ensure correct delivery
+  if (requestedChannel === "last" && explicitTo) {
+    const inferredChannel = inferChannelFromSlackTo(explicitTo);
+    if (inferredChannel) {
+      requestedChannel = inferredChannel;
+    }
+  }
 
   const sessionCfg = cfg.session;
   const mainSessionKey = resolveAgentMainSessionKey({ cfg, agentId });
