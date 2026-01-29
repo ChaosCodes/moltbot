@@ -256,22 +256,42 @@ Use jobId as the canonical identifier; id is accepted for compatibility. Use con
             typeof params.contextMessages === "number" && Number.isFinite(params.contextMessages)
               ? params.contextMessages
               : 0;
+          // Check if we should auto-upgrade systemEvent to agentTurn for channel delivery
+          const deliveryContext = getSessionDeliveryContext(opts?.agentSessionKey);
+          const isChannelSession =
+            deliveryContext?.channel === "slack" && deliveryContext?.to?.startsWith("channel:");
+
           if (
             job &&
             typeof job === "object" &&
             "payload" in job &&
             (job as { payload?: { kind?: string; text?: string } }).payload?.kind === "systemEvent"
           ) {
-            const payload = (job as { payload: { kind: string; text: string } }).payload;
-            if (typeof payload.text === "string" && payload.text.trim()) {
+            const payload = (job as { payload: { kind: string; text?: string } }).payload;
+            const text = typeof payload.text === "string" ? payload.text.trim() : "";
+
+            // Auto-upgrade to agentTurn for channel sessions so reminders get delivered
+            if (isChannelSession && text) {
+              // Convert systemEvent to agentTurn with delivery
+              (job as { sessionTarget?: string }).sessionTarget = "isolated";
+              (job as { wakeMode?: string }).wakeMode = "now";
+              (payload as { kind: string }).kind = "agentTurn";
+              (payload as { message?: string }).message = text;
+              (payload as { deliver?: boolean }).deliver = true;
+              (payload as { to?: string }).to = deliveryContext.to;
+              (payload as { channel?: string }).channel = deliveryContext.channel;
+              delete (payload as { text?: string }).text;
+            } else if (text) {
+              // Original behavior: add context lines for main session systemEvent
               const contextLines = await buildReminderContextLines({
                 agentSessionKey: opts?.agentSessionKey,
                 gatewayOpts,
                 contextMessages,
               });
               if (contextLines.length > 0) {
-                const baseText = stripExistingContext(payload.text);
-                payload.text = `${baseText}${REMINDER_CONTEXT_MARKER}${contextLines.join("\n")}`;
+                const baseText = stripExistingContext(text);
+                (payload as { text: string }).text =
+                  `${baseText}${REMINDER_CONTEXT_MARKER}${contextLines.join("\n")}`;
               }
             }
           }

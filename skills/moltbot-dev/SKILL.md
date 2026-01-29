@@ -78,6 +78,36 @@
 
 **解决方案**：`delivery-target.ts` 中添加 `inferChannelFromSlackTo` 函数，从 `to` 格式推断 channel。
 
+### 问题4：Agent 手动发送消息失败
+
+**症状**：Job 执行时出现 `channel_not_found` 或 `Slack channels require a channel id`
+
+**排查步骤**：
+1. 查看 session 日志看 agent 使用了什么工具
+2. 检查 agent 传给 message tool 的参数
+
+**常见原因**：
+- Job 的 `message` 包含 "发到 Slack #频道名" 等投递指令
+- Agent 会尝试手动使用 message tool 发送
+- message tool 的 `target` 参数只接受 `channel:C...` 格式，不接受频道名
+
+**解决方案**：
+- 不要在 prompt 中包含投递指令（"发到...", "发送到..."）
+- 让 `deliver: true` 自动处理投递
+- 如果必须在 prompt 中提及频道，使用 channel ID 而不是频道名
+
+**错误示例**：
+```
+"message": "提醒喝水！发到 Slack #测 频道。"
+```
+
+**正确示例**：
+```
+"message": "提醒喝水！",
+"deliver": true,
+"to": "channel:C0AB5NK8VH8"
+```
+
 ## Cron Job 配置指南
 
 ### 需要发送到频道的提醒
