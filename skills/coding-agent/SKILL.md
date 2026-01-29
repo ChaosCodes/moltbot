@@ -64,13 +64,15 @@ bash pty:true workdir:~/Projects/myproject command:"codex exec 'Add error handli
 
 ---
 
-## The Pattern: workdir + background + pty
+## The Pattern: workdir + background + pty + notify
 
-For longer tasks, use background mode with PTY:
+For longer tasks, use background mode with PTY. **CRITICAL: Always include the wake command so the user gets notified when the task finishes!**
 
 ```bash
-# Start agent in target directory (with PTY!)
-bash pty:true workdir:~/project background:true command:"codex exec --full-auto 'Build a snake game'"
+# Start agent in target directory (with PTY + completion notification!)
+bash pty:true workdir:~/project background:true command:"codex exec --full-auto 'Build a snake game.
+
+When completely finished, run: pnpm --dir /Users/chaos/Desktop/moltbot moltbot gateway wake --text \"Done: Built snake game\" --mode now'"
 # Returns sessionId for tracking
 
 # Monitor progress
@@ -110,8 +112,10 @@ process action:kill sessionId:XXX
 # Quick one-shot (auto-approves) - remember PTY!
 bash pty:true workdir:~/project command:"codex exec --full-auto 'Build a dark mode toggle'"
 
-# Background for longer work
-bash pty:true workdir:~/project background:true command:"codex --yolo 'Refactor the auth module'"
+# Background for longer work - ALWAYS include wake command!
+bash pty:true workdir:~/project background:true command:"codex --yolo 'Refactor the auth module.
+
+When completely finished, run: pnpm --dir /Users/chaos/Desktop/moltbot moltbot gateway wake --text \"Done: Refactored auth module\" --mode now'"
 ```
 
 ### Reviewing PRs
@@ -152,13 +156,19 @@ gh pr comment <PR#> --body "<review content>"
 
 ## Claude Code
 
+**Flags:**
+- `--print` - Non-interactive mode, exits after completion (required for background tasks!)
+- `--dangerously-skip-permissions` - Auto-approve all operations (for background automation)
+
 ```bash
-# With PTY for proper terminal output
+# Foreground (interactive) - for tasks needing user input
 bash pty:true workdir:~/project command:"claude 'Your task'"
 
-# Background
-bash pty:true workdir:~/project background:true command:"claude 'Your task'"
+# Background - use --print so it exits and triggers notification!
+bash pty:true workdir:~/project background:true command:"claude --print --dangerously-skip-permissions 'Your task'"
 ```
+
+**Why `--print`?** Without it, Claude Code stays in interactive mode waiting for input even after completing the task. With `--print`, it exits cleanly, triggering the automatic notification system.
 
 ---
 
@@ -218,16 +228,17 @@ git worktree remove /tmp/issue-99
 ## ⚠️ Rules
 
 1. **Always use pty:true** - coding agents need a terminal!
-2. **Respect tool choice** - if user asks for Codex, use Codex.
+2. **Always include wake command for background tasks** - append `pnpm --dir /Users/chaos/Desktop/moltbot moltbot gateway wake --text "Done: [summary]" --mode now` to notify user when task completes. **DO NOT use echo to a file - that does nothing!**
+3. **Respect tool choice** - if user asks for Codex, use Codex.
    - Orchestrator mode: do NOT hand-code patches yourself.
    - If an agent fails/hangs, respawn it or ask the user for direction, but don't silently take over.
-3. **Be patient** - don't kill sessions because they're "slow"
-4. **Monitor with process:log** - check progress without interfering
-5. **--full-auto for building** - auto-approves changes
-6. **vanilla for reviewing** - no special flags needed
-7. **Parallel is OK** - run many Codex processes at once for batch work
-8. **NEVER start Codex in ~/clawd/** - it'll read your soul docs and get weird ideas about the org chart!
-9. **NEVER checkout branches in ~/Projects/moltbot/** - that's the LIVE Moltbot instance!
+4. **Be patient** - don't kill sessions because they're "slow"
+5. **Monitor with process:log** - check progress without interfering
+6. **--full-auto for building** - auto-approves changes
+7. **vanilla for reviewing** - no special flags needed
+8. **Parallel is OK** - run many Codex processes at once for batch work
+9. **NEVER start Codex in ~/clawd/** - it'll read your soul docs and get weird ideas about the org chart!
+10. **NEVER checkout branches in ~/Projects/moltbot/** - that's the LIVE Moltbot instance!
 
 ---
 
@@ -247,25 +258,33 @@ This prevents the user from seeing only "Agent failed before reply" and having n
 
 ---
 
-## Auto-Notify on Completion
+## ⚠️ Auto-Notify on Completion (REQUIRED for background tasks!)
 
-For long-running background tasks, append a wake trigger to your prompt so Moltbot gets notified immediately when the agent finishes (instead of waiting for the next heartbeat):
+**This is MANDATORY for all background tasks.** Without this, the user will never know when the task finishes!
+
+Always append this wake trigger to your prompt:
 
 ```
 ... your task here.
 
 When completely finished, run this command to notify me:
-moltbot gateway wake --text "Done: [brief summary of what was built]" --mode now
+pnpm --dir /Users/chaos/Desktop/moltbot moltbot gateway wake --text "Done: [brief summary of what was built]" --mode now
 ```
 
-**Example:**
+**❌ WRONG - DO NOT USE:**
+```bash
+# This does NOTHING - no notification will be sent!
+echo 'Done: ...' > /tmp/clawdbot-task-done.txt
+```
+
+**✅ CORRECT:**
 ```bash
 bash pty:true workdir:~/project background:true command:"codex --yolo exec 'Build a REST API for todos.
 
-When completely finished, run: moltbot gateway wake --text \"Done: Built todos REST API with CRUD endpoints\" --mode now'"
+When completely finished, run: pnpm --dir /Users/chaos/Desktop/moltbot moltbot gateway wake --text \"Done: Built todos REST API with CRUD endpoints\" --mode now'"
 ```
 
-This triggers an immediate wake event — Skippy gets pinged in seconds, not 10 minutes.
+This triggers an immediate wake event — user gets notified in seconds, not never.
 
 ---
 
