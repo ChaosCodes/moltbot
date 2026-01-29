@@ -87,6 +87,11 @@ export async function executeJob(
         // One-shot job completed successfully; disable it.
         job.enabled = false;
         job.state.nextRunAtMs = undefined;
+      } else if (job.schedule.kind === "at" && status === "error") {
+        // One-shot job failed with an error; disable to prevent infinite retry loops.
+        // Users can manually re-enable or reschedule if needed.
+        job.enabled = false;
+        job.state.nextRunAtMs = undefined;
       } else if (job.enabled) {
         job.state.nextRunAtMs = computeJobNextRunAtMs(job, endedAt);
       } else {
@@ -178,7 +183,15 @@ export async function executeJob(
         if (heartbeatResult.status === "ran") {
           await finish("ok", undefined, text);
         } else if (heartbeatResult.status === "skipped") {
-          await finish("skipped", heartbeatResult.reason, text);
+          // For one-shot jobs with wakeMode=now, treat non-transient skips as errors
+          // to prevent infinite retry loops. Only "requests-in-flight" is transient.
+          const isTransientSkip = heartbeatResult.reason === "requests-in-flight";
+          if (job.schedule.kind === "at" && !isTransientSkip) {
+            // Disable the job to prevent infinite retry
+            await finish("error", `heartbeat skipped: ${heartbeatResult.reason}`, text);
+          } else {
+            await finish("skipped", heartbeatResult.reason, text);
+          }
         } else {
           await finish("error", heartbeatResult.reason, text);
         }
