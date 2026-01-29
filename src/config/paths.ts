@@ -220,3 +220,150 @@ export function resolveGatewayPort(
   }
   return DEFAULT_GATEWAY_PORT;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Subdirectory paths with migration support
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Cache directory for temporary/clearable data (browser profiles, media cache, etc).
+ * New structure: $STATE_DIR/cache/
+ * Legacy fallback: files directly in $STATE_DIR/
+ */
+export function resolveCacheDir(
+  env: NodeJS.ProcessEnv = process.env,
+  stateDir: string = resolveStateDir(env),
+): string {
+  return path.join(stateDir, "cache");
+}
+
+/**
+ * Data directory for persistent non-config data (devices, scripts).
+ * New structure: $STATE_DIR/data/
+ * Legacy fallback: files directly in $STATE_DIR/
+ */
+export function resolveDataDir(
+  env: NodeJS.ProcessEnv = process.env,
+  stateDir: string = resolveStateDir(env),
+): string {
+  return path.join(stateDir, "data");
+}
+
+/**
+ * Resolve a subdirectory path with migration support.
+ * Prefers new location (cache/ or data/) if it exists, otherwise falls back to legacy location.
+ * New files are created in the new location.
+ */
+function resolveSubdir(
+  stateDir: string,
+  newParent: "cache" | "data" | null,
+  subdir: string,
+): string {
+  if (newParent) {
+    const newPath = path.join(stateDir, newParent, subdir);
+    const legacyPath = path.join(stateDir, subdir);
+    // Prefer new location if it exists, otherwise check legacy
+    if (fs.existsSync(newPath)) return newPath;
+    if (fs.existsSync(legacyPath)) return legacyPath;
+    // Default to new location for new installations
+    return newPath;
+  }
+  return path.join(stateDir, subdir);
+}
+
+// Cache subdirectories (temporary/clearable)
+
+export function resolveBrowserDir(
+  env: NodeJS.ProcessEnv = process.env,
+  stateDir: string = resolveStateDir(env),
+): string {
+  return resolveSubdir(stateDir, "cache", "browser");
+}
+
+export function resolveMediaCacheDir(
+  env: NodeJS.ProcessEnv = process.env,
+  stateDir: string = resolveStateDir(env),
+): string {
+  return resolveSubdir(stateDir, "cache", "media");
+}
+
+export function resolveSandboxStateDir(
+  env: NodeJS.ProcessEnv = process.env,
+  stateDir: string = resolveStateDir(env),
+): string {
+  return resolveSubdir(stateDir, "cache", "sandbox");
+}
+
+export function resolveSubagentsDir(
+  env: NodeJS.ProcessEnv = process.env,
+  stateDir: string = resolveStateDir(env),
+): string {
+  return resolveSubdir(stateDir, "cache", "subagents");
+}
+
+export function resolveMemesDir(
+  env: NodeJS.ProcessEnv = process.env,
+  stateDir: string = resolveStateDir(env),
+): string {
+  return resolveSubdir(stateDir, "cache", "memes");
+}
+
+// Data subdirectories (persistent non-config)
+
+export function resolveDevicesDir(
+  env: NodeJS.ProcessEnv = process.env,
+  stateDir: string = resolveStateDir(env),
+): string {
+  return resolveSubdir(stateDir, "data", "devices");
+}
+
+export function resolveScriptsDir(
+  env: NodeJS.ProcessEnv = process.env,
+  stateDir: string = resolveStateDir(env),
+): string {
+  return resolveSubdir(stateDir, "data", "scripts");
+}
+
+// Top-level subdirectories (no migration needed)
+
+export function resolveLogsDir(
+  env: NodeJS.ProcessEnv = process.env,
+  stateDir: string = resolveStateDir(env),
+): string {
+  return path.join(stateDir, "logs");
+}
+
+export function resolveIdentityDir(
+  env: NodeJS.ProcessEnv = process.env,
+  stateDir: string = resolveStateDir(env),
+): string {
+  return path.join(stateDir, "identity");
+}
+
+export function resolveMemoryDir(
+  env: NodeJS.ProcessEnv = process.env,
+  stateDir: string = resolveStateDir(env),
+): string {
+  return path.join(stateDir, "memory");
+}
+
+export function resolveAgentsDir(
+  env: NodeJS.ProcessEnv = process.env,
+  stateDir: string = resolveStateDir(env),
+): string {
+  return path.join(stateDir, "agents");
+}
+
+export function resolveWorkspacesDir(
+  env: NodeJS.ProcessEnv = process.env,
+  stateDir: string = resolveStateDir(env),
+): string {
+  return path.join(stateDir, "workspaces");
+}
+
+export function resolveCronDir(
+  env: NodeJS.ProcessEnv = process.env,
+  stateDir: string = resolveStateDir(env),
+): string {
+  return path.join(stateDir, "cron");
+}

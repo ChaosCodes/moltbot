@@ -61,7 +61,8 @@ describe("media store", () => {
     await withTempStore(async (store, home) => {
       const dir = await store.ensureMediaDir();
       expect(isPathWithinBase(home, dir)).toBe(true);
-      expect(path.normalize(dir)).toContain(`${path.sep}.clawdbot${path.sep}media`);
+      // New structure uses cache/media, legacy uses media directly
+      expect(path.normalize(dir)).toMatch(/\.clawdbot[/\\](cache[/\\])?media$/);
       const stat = await fs.stat(dir);
       expect(stat.isDirectory()).toBe(true);
     });

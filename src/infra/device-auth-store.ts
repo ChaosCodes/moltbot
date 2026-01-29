@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { resolveStateDir } from "../config/paths.js";
+import { resolveIdentityDir } from "../config/paths.js";
 
 export type DeviceAuthEntry = {
   token: string;
@@ -19,7 +19,7 @@ type DeviceAuthStore = {
 const DEVICE_AUTH_FILE = "device-auth.json";
 
 function resolveDeviceAuthPath(env: NodeJS.ProcessEnv = process.env): string {
-  return path.join(resolveStateDir(env), "identity", DEVICE_AUTH_FILE);
+  return path.join(resolveIdentityDir(env), DEVICE_AUTH_FILE);
 }
 
 function normalizeRole(role: string): string {

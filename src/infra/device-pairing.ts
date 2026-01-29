@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { resolveStateDir } from "../config/paths.js";
+import { resolveDevicesDir } from "../config/paths.js";
 
 export type DevicePairingPendingRequest = {
   requestId: string;
@@ -68,8 +68,7 @@ type DevicePairingStateFile = {
 const PENDING_TTL_MS = 5 * 60 * 1000;
 
 function resolvePaths(baseDir?: string) {
-  const root = baseDir ?? resolveStateDir();
-  const dir = path.join(root, "devices");
+  const dir = baseDir ?? resolveDevicesDir();
   return {
     dir,
     pendingPath: path.join(dir, "pending.json"),

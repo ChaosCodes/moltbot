@@ -6,7 +6,7 @@ import WebSocket from "ws";
 
 import { ensurePortAvailable } from "../infra/ports.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
-import { CONFIG_DIR } from "../utils.js";
+import { resolveBrowserDir } from "../config/paths.js";
 import { getHeadersWithAuth, normalizeCdpWsUrl } from "./cdp.js";
 import { appendCdpPath } from "./cdp.helpers.js";
 import {
@@ -58,7 +58,7 @@ function resolveBrowserExecutable(resolved: ResolvedBrowserConfig): BrowserExecu
 }
 
 export function resolveClawdUserDataDir(profileName = DEFAULT_CLAWD_BROWSER_PROFILE_NAME) {
-  return path.join(CONFIG_DIR, "browser", profileName, "user-data");
+  return path.join(resolveBrowserDir(), profileName, "user-data");
 }
 
 function cdpUrlForPort(cdpPort: number) {

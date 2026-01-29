@@ -3,10 +3,10 @@ import os from "node:os";
 import path from "node:path";
 
 import JSON5 from "json5";
-import { CONFIG_DIR } from "../utils.js";
+import { resolveCronDir } from "../config/paths.js";
 import type { CronStoreFile } from "./types.js";
 
-export const DEFAULT_CRON_DIR = path.join(CONFIG_DIR, "cron");
+export const DEFAULT_CRON_DIR = resolveCronDir();
 export const DEFAULT_CRON_STORE_PATH = path.join(DEFAULT_CRON_DIR, "jobs.json");
 
 export function resolveCronStorePath(storePath?: string) {

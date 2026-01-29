@@ -6,7 +6,7 @@ import type { AgentMessage, StreamFn } from "@mariozechner/pi-agent-core";
 import type { Api, Model } from "@mariozechner/pi-ai";
 
 import type { MoltbotConfig } from "../config/config.js";
-import { resolveStateDir } from "../config/paths.js";
+import { resolveLogsDir } from "../config/paths.js";
 import { parseBooleanValue } from "../utils/boolean.js";
 import { resolveUserPath } from "../utils.js";
 
@@ -87,7 +87,7 @@ function resolveCacheTraceConfig(params: CacheTraceInit): CacheTraceConfig {
   const fileOverride = config?.filePath?.trim() || env.CLAWDBOT_CACHE_TRACE_FILE?.trim();
   const filePath = fileOverride
     ? resolveUserPath(fileOverride)
-    : path.join(resolveStateDir(env), "logs", "cache-trace.jsonl");
+    : path.join(resolveLogsDir(env), "cache-trace.jsonl");
 
   const includeMessages =
     parseBooleanValue(env.CLAWDBOT_CACHE_TRACE_MESSAGES) ?? config?.includeMessages;

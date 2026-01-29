@@ -58,7 +58,9 @@ describe("subagent registry persistence", () => {
       cleanup: "keep",
     });
 
-    const registryPath = path.join(tempStateDir, "subagents", "runs.json");
+    // Registry path may be in legacy location (subagents/) or new location (cache/subagents/)
+    const { resolveSubagentRegistryPath } = await import("./subagent-registry.store.js");
+    const registryPath = resolveSubagentRegistryPath();
     const raw = await fs.readFile(registryPath, "utf8");
     const parsed = JSON.parse(raw) as { runs?: Record<string, unknown> };
     expect(parsed.runs && Object.keys(parsed.runs)).toContain("run-1");

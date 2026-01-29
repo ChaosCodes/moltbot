@@ -25,7 +25,7 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import os from "node:os";
+import { resolveLogsDir } from "../../../config/paths.js";
 import type { HookHandler } from "../../hooks.js";
 
 /**
@@ -39,7 +39,7 @@ const logCommand: HookHandler = async (event) => {
 
   try {
     // Create log directory
-    const logDir = path.join(os.homedir(), ".clawdbot", "logs");
+    const logDir = resolveLogsDir();
     await fs.mkdir(logDir, { recursive: true });
 
     // Append to command log file
