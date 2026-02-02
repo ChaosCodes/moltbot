@@ -6,7 +6,7 @@ import type {
   SandboxDockerSettings,
   SandboxPruneSettings,
 } from "./types.sandbox.js";
-import type { AgentToolsConfig, MemorySearchConfig } from "./types.tools.js";
+import type { AgentToolsConfig, LazyMemoryConfig, MemorySearchConfig } from "./types.tools.js";
 
 export type AgentModelConfig =
   | string
@@ -25,6 +25,8 @@ export type AgentConfig = {
   agentDir?: string;
   model?: AgentModelConfig;
   memorySearch?: MemorySearchConfig;
+  /** Lazy memory configuration (LLM-based summarization). */
+  lazyMemory?: LazyMemoryConfig;
   /** Human-like delay between block replies for this agent. */
   humanDelay?: HumanDelayConfig;
   /** Optional per-agent heartbeat overrides. */

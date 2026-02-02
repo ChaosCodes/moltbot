@@ -20,6 +20,7 @@ type ResolvedAgentConfig = {
   agentDir?: string;
   model?: AgentEntry["model"];
   memorySearch?: AgentEntry["memorySearch"];
+  lazyMemory?: AgentEntry["lazyMemory"];
   humanDelay?: AgentEntry["humanDelay"];
   heartbeat?: AgentEntry["heartbeat"];
   identity?: AgentEntry["identity"];
@@ -113,6 +114,7 @@ export function resolveAgentConfig(
         ? entry.model
         : undefined,
     memorySearch: entry.memorySearch,
+    lazyMemory: entry.lazyMemory,
     humanDelay: entry.humanDelay,
     heartbeat: entry.heartbeat,
     identity: entry.identity,

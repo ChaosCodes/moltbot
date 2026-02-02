@@ -323,6 +323,22 @@ export type MemorySearchConfig = {
   };
 };
 
+/**
+ * Lazy memory configuration (LLM-based summarization instead of embeddings).
+ */
+export type LazyMemoryConfig = {
+  /** Enable/disable lazy memory for this agent (default: true). */
+  enabled?: boolean;
+  /** Enable automatic summarization triggers (default: true). */
+  autoSummarize?: boolean;
+  /** Messages per summary chunk (default: 100). */
+  chunkSize?: number;
+  /** Minimum new messages before triggering summarization (default: 100). */
+  minNewMessages?: number;
+  /** Debounce time in ms before summarization triggers (default: 30000). */
+  debounceMs?: number;
+};
+
 export type ToolsConfig = {
   /** Base tool profile applied before allow/deny lists. */
   profile?: ToolProfileId;
